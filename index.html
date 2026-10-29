@@ -365,6 +365,8 @@
     font-size:.72rem; color:var(--accent-ink); text-decoration:underline; cursor:pointer;
   }
   .row-hint{font-size:.66rem; color:var(--text-muted); line-height:1.3;}
+  .pack-hint{color:var(--accent-ink); font-weight:700;}
+  .staff-note{font-size:.7rem; color:var(--text); font-weight:600; line-height:1.3; margin-top:2px;}
   .name-es{font-size:.82rem; color:var(--text); font-weight:600; margin-top:1px;}
   /* Most staff read Spanish first -- the translation gets its own full-
      weight line right under the English name (same size as it, not
@@ -647,6 +649,10 @@
     padding:4px 0; cursor:pointer;
   }
   .field-checkbox input{width:17px; height:17px; flex-shrink:0; margin:0;}
+  .catalog-fields .field-wide{grid-column:1 / -1;}
+  .pack-inputs{display:flex; align-items:center; gap:6px; font-size:.76rem; color:var(--text-muted);}
+  .pack-inputs select{flex:1 1 auto; min-width:0;}
+  .catalog-fields .pack-inputs input{width:64px; flex:0 0 64px;}
   .par-row{
     display:grid; grid-template-columns:1fr 1fr; gap:8px;
     border-top:1px dashed var(--border); padding-top:8px;
@@ -1689,21 +1695,49 @@
     return entry.skipped || entry.onHand !== "";
   }
 
-  // Single rounding rule: if unitsPerBox is set and Order isn't a multiple
-  // of it, it always rounds UP to the nearest multiple. Purely informational
-  // — never blocks submission. Spells out the same box conversion printQty()
-  // uses for the actual supplier order ("5 units -> 1 box of 14"), so what's
-  // shown here while filling the list always matches what ends up on the
-  // printed/shared order, not just a bare number with no unit-vs-box cue.
+  // What an item arrives from the supplier in, when that's not the same
+  // thing staff count. unitsPerBox is the pack size (kept under its old
+  // name so existing saved edits still apply); packType says whether that
+  // pack is a box, a bag, etc. Items saved before packType existed default
+  // to "box", which is what they always meant.
+  var PACK_TYPES = [
+    { id:"box",  one:"box",  many:"boxes" },
+    { id:"bag",  one:"bag",  many:"bags" },
+    { id:"tray", one:"tray", many:"trays" },
+    { id:"case", one:"case", many:"cases" },
+    { id:"pack", one:"pack", many:"packs" }
+  ];
+  function packTypeOf(item){
+    var id = item.packType || "box";
+    return PACK_TYPES.filter(function(t){ return t.id === id; })[0] || PACK_TYPES[0];
+  }
+  function packWord(item, n){
+    var t = packTypeOf(item);
+    return n === 1 ? t.one : t.many;
+  }
+  function capitalize(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+  // "1 bag = 10 units" -- shown on the order row so staff always see what
+  // the supplier order will be in, not only on the printed order.
+  function packSummary(item){
+    if(!item.unitsPerBox) return null;
+    return "1 " + packWord(item, 1) + " = " + fmt(item.unitsPerBox) + " " + item.unit;
+  }
+  function packsFor(item, order){
+    return Math.ceil(order / item.unitsPerBox - 1e-9);
+  }
+
+  // Single rounding rule: if a pack size is set, Order always rounds UP to
+  // whole packs. Purely informational — never blocks submission. Spells out
+  // the same conversion printQty() uses for the actual supplier order
+  // ("15 units → order 2 bags (20 units)"), so what's shown while filling
+  // the list always matches what ends up on the printed/shared order.
   function packNote(item, entry){
     if(!item.unitsPerBox) return null;
     var order = parseFloat(entry.order);
     if(!order || order <= 0) return null;
-    var m = item.unitsPerBox;
-    var remainder = order % m;
-    if(Math.abs(remainder) < 1e-6 || Math.abs(remainder - m) < 1e-6) return null;
-    var boxes = Math.ceil(order / m - 1e-9);
-    return fmt(order) + " " + item.unit + " → " + boxes + (boxes === 1 ? " box" : " boxes") + " of " + m + " each.";
+    var packs = packsFor(item, order);
+    return fmt(order) + " " + item.unit + " → order " + packs + " " + packWord(item, packs) +
+      " (" + fmt(packs * item.unitsPerBox) + " " + item.unit + ")";
   }
 
   // Live weight reference — only meaningful (and only shown) when the item
@@ -1715,7 +1749,7 @@
     return fmt(total) + "g total";
   }
 
-  // Box weight is derived, never stored — unitsPerBox × weightPerUnit.
+  // Pack weight is derived, never stored — unitsPerBox × weightPerUnit.
   function boxWeight(item){
     if(!item.unitsPerBox || !item.weightPerUnit) return null;
     return item.unitsPerBox * item.weightPerUnit;
@@ -2222,9 +2256,11 @@
               '<span class="info-caret">'+(infoOpen?"▾":"ⓘ")+'</span></button>'+
             (item.nameEs ? '<div class="name-es-line">'+escHtml(item.nameEs)+'</div>' : '')+
             '<div class="row-hint">Par ('+cycleLabel(state.cycle)+'): '+(isBoxFractionItem(item)?fmtBoxFraction(par):fmt(par))+' '+escHtml(item.unit)+
+              (packSummary(item) ? ' <b class="pack-hint">· '+escHtml(packSummary(item))+'</b>' : '')+
               (item.placeholder ? ' <span class="est-badge" title="No par was given in the source sheet — this is a guess, edit it on Item Info">est.</span>' : '')+
               (item.category ? ' <span class="row-category">· '+escHtml(item.category)+'</span>' : '')+
             '</div>'+
+            (item.staffNote ? '<div class="staff-note">📝 '+escHtml(item.staffNote)+'</div>' : '')+
           '</div>'+
           '<div class="cell-wrap">'+renderOnHandCell(item, entry)+'<span class="cell-unit">'+escHtml(primaryUnitWord(item.unit))+'</span></div>'+
           '<div class="cell-wrap"><input class="cell-input order" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="0" '+
@@ -2250,10 +2286,10 @@
     return (
       '<div class="info-panel">'+
         '<div class="info-row"><span>Supplier</span><b>'+escHtml(item.supplier)+(item.category?' · '+escHtml(item.category):'')+'</b></div>'+
-        '<div class="info-row"><span>Unit</span><b>'+escHtml(item.unit)+'</b></div>'+
-        '<div class="info-row"><span>Units / box</span><b>'+(item.unitsPerBox==null ? "—" : fmt(item.unitsPerBox))+'</b></div>'+
+        '<div class="info-row"><span>Count in</span><b>'+escHtml(item.unit)+'</b></div>'+
+        '<div class="info-row"><span>Comes in</span><b>'+escHtml(packSummary(item) || "—")+'</b></div>'+
         '<div class="info-row"><span>Weight / unit</span><b>'+(item.weightPerUnit==null ? "—" : fmt(item.weightPerUnit)+" g")+'</b></div>'+
-        '<div class="info-row"><span>Box weight</span><b>'+(bw==null ? "—" : fmt(bw)+" g")+'</b></div>'+
+        '<div class="info-row"><span>'+packWeightLabel(item)+'</span><b>'+(bw==null ? "—" : fmt(bw)+" g")+'</b></div>'+
         '<button class="info-edit-link" data-action="edit-in-catalog" data-item="'+item.id+'">Edit these on Item Info →</button>'+
       '</div>'
     );
@@ -2432,7 +2468,8 @@
 
   function renderCatalogCard(item){
     var storeName = STORES.filter(function(s){return s.id===item.store;})[0].name;
-    var bw = boxWeight(item);
+    // A pack type picked but size not typed yet still shows the size input.
+    var hasPack = !!(item.unitsPerBox || item.packType);
     return (
       '<div class="catalog-card" data-item="'+item.id+'">'+
         '<div class="head"><div><div class="item-name">'+escHtml(item.name)+'<span class="type-chip">'+escHtml(item.unit)+'</span>'+
@@ -2443,9 +2480,21 @@
         '<div class="catalog-fields">'+
           '<div class="field"><label>Name</label><input type="text" value="'+escHtml(item.name)+'" data-action="edit-name" data-item="'+item.id+'"></div>'+
           '<div class="field"><label>Name (ES)</label><input type="text" placeholder="—" value="'+escHtml(item.nameEs||"")+'" data-action="edit-name-es" data-item="'+item.id+'"></div>'+
-          '<div class="field"><label>Unit</label><input type="text" placeholder="—" value="'+escHtml(item.unit)+'" data-action="edit-unit" data-item="'+item.id+'"></div>'+
-          '<div class="field"><label>Units / box</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="—" value="'+(item.unitsPerBox==null?"":item.unitsPerBox)+'" data-action="edit-units-per-box" data-item="'+item.id+'"></div>'+
+          '<div class="field"><label>Count in</label><input type="text" placeholder="—" value="'+escHtml(item.unit)+'" data-action="edit-unit" data-item="'+item.id+'"></div>'+
           '<div class="field"><label>Weight / unit (g)</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="—" value="'+(item.weightPerUnit==null?"":item.weightPerUnit)+'" data-action="edit-weight-per-unit" data-item="'+item.id+'"></div>'+
+          '<div class="field field-wide"><label>Comes in (from supplier)</label><div class="pack-inputs">'+
+            '<select data-action="edit-pack-type" data-item="'+item.id+'">'+
+              '<option value=""'+(hasPack?'':' selected')+'>same as counted</option>'+
+              PACK_TYPES.map(function(t){
+                return '<option value="'+t.id+'"'+(hasPack && packTypeOf(item).id===t.id?' selected':'')+'>'+t.many+'</option>';
+              }).join("")+
+            '</select>'+
+            (hasPack ?
+              '<span>of</span><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="?" value="'+(item.unitsPerBox==null?"":item.unitsPerBox)+'" data-action="edit-units-per-box" data-item="'+item.id+'">'+
+              '<span data-role="pack-unit">'+escHtml(item.unit)+'</span>'
+            : '')+
+          '</div></div>'+
+          '<div class="field field-wide"><label>Note for staff</label><input type="text" placeholder="e.g. order BAGS, not boxes" value="'+escHtml(item.staffNote||"")+'" data-action="edit-staff-note" data-item="'+item.id+'"></div>'+
           '<label class="field-checkbox"><input type="checkbox" data-action="toggle-box-fraction" data-item="'+item.id+'"'+(item.trackAsBoxFraction?' checked':'')+'> Track by box fraction</label>'+
           '<div class="field"><label>Supplier</label><select data-action="edit-supplier" data-item="'+item.id+'">'+
             suppliersForStore(item.store).map(function(s){
@@ -2457,7 +2506,7 @@
           '<div class="field"><label>Par (Wed)</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" value="'+item.parWed+'" data-action="edit-par-wed" data-item="'+item.id+'"></div>'+
           '<div class="field"><label>Par (Sun)</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" value="'+item.parSun+'" data-action="edit-par-sun" data-item="'+item.id+'"></div>'+
         '</div>'+
-        '<div class="box-weight" data-role="box-weight">'+(bw==null ? "Box weight: —" : "Box weight: "+fmt(bw)+" g")+'</div>'+
+        '<div class="box-weight" data-role="box-weight">'+packWeightText(item)+'</div>'+
         '<button class="settings-remove-btn" style="margin-top:8px" data-action="request-delete-item" data-item="'+item.id+'">Delete item</button>'+
       '</div>'
     );
@@ -2634,13 +2683,14 @@
   }
 
   // Convert a raw order quantity into what a manager actually asks the
-  // supplier for: whole boxes when a box size is known ("1 box", never a
-  // fraction — you can't order half a box), otherwise the raw quantity in
-  // whatever unit the item is tracked in.
+  // supplier for: whole packs when a pack size is known ("2 bags", never a
+  // fraction — you can't order half a bag), with the counted amount in
+  // brackets so nobody wonders where "bags" came from. Otherwise the raw
+  // quantity in whatever unit the item is counted in.
   function printQty(item, order){
     if(item.unitsPerBox){
-      var boxes = Math.ceil(order / item.unitsPerBox - 1e-9);
-      return boxes + (boxes === 1 ? " box" : " boxes");
+      var packs = packsFor(item, order);
+      return packs + " " + packWord(item, packs) + " (" + fmt(packs * item.unitsPerBox) + " " + item.unit + ")";
     }
     return fmt(order) + " " + item.unit;
   }
@@ -2677,9 +2727,10 @@
     } else {
       groups.forEach(function(g){
         lines.push(g.supplier.toUpperCase());
+        // English names only -- this goes to the supplier, and the Spanish
+        // in brackets made every line twice as long to read.
         g.lines.forEach(function(l){
-          var esPart = l.item.nameEs ? " ("+l.item.nameEs+")" : "";
-          lines.push("- "+l.item.name+esPart+": "+printQty(l.item, l.order));
+          lines.push("- "+l.item.name+": "+printQty(l.item, l.order));
         });
         lines.push("");
       });
@@ -3291,6 +3342,28 @@
       // too so those gaps don't stay stuck forever.
       item.unit = el.value;
       saveCatalogFieldEdit(item.id, "unit", item.unit);
+      var packUnit = el.closest(".catalog-card") && el.closest(".catalog-card").querySelector('[data-role="pack-unit"]');
+      if(packUnit) packUnit.textContent = item.unit;
+      flashSaved(el);
+    }
+    else if(action === "edit-pack-type"){
+      // "same as counted" means no pack conversion at all -- the size is
+      // cleared too, otherwise the printed order would keep converting to
+      // boxes behind the scenes. Re-render so the "of [N]" input shows/hides.
+      if(el.value === ""){
+        item.packType = null;
+        item.unitsPerBox = null;
+        saveCatalogFieldEdit(item.id, "packType", null);
+        saveCatalogFieldEdit(item.id, "unitsPerBox", null);
+      } else {
+        item.packType = el.value;
+        saveCatalogFieldEdit(item.id, "packType", item.packType);
+      }
+      render();
+    }
+    else if(action === "edit-staff-note"){
+      item.staffNote = el.value.trim() || null;
+      saveCatalogFieldEdit(item.id, "staffNote", item.staffNote);
       flashSaved(el);
     }
     else if(action === "edit-supplier"){
@@ -3334,13 +3407,20 @@
     }
   });
 
+  function packWeightLabel(item){
+    return (item.unitsPerBox || item.packType ? capitalize(packWord(item, 1)) : "Pack") + " weight";
+  }
+  function packWeightText(item){
+    var bw = boxWeight(item);
+    return packWeightLabel(item) + ": " + (bw == null ? "—" : fmt(bw) + " g");
+  }
+
   function updateBoxWeight(item){
     var card = app.querySelector('.catalog-card[data-item="'+item.id+'"]');
     if(!card) return;
     var el = card.querySelector('[data-role="box-weight"]');
     if(!el) return;
-    var bw = boxWeight(item);
-    el.textContent = bw == null ? "Box weight: —" : "Box weight: " + fmt(bw) + " g";
+    el.textContent = packWeightText(item);
   }
 
   function flashSaved(inputEl){
@@ -3434,7 +3514,7 @@
           // and most catalog items simply omit nameEs rather than setting
           // it to null -- coerce it so the shared write doesn't fail.
           id:item.id, name:item.name, nameEs:item.nameEs || null, supplier:item.supplier,
-          unit:item.unit, unitsPerBox:item.unitsPerBox,
+          unit:item.unit, unitsPerBox:item.unitsPerBox, packType:item.packType || null,
           onHand:e.onHand, order:e.order, skipped:e.skipped
         };
       })
