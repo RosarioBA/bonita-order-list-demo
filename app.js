@@ -34,6 +34,7 @@
   var CONFIG_KEY = "bonita_ol_config_v1"; // { storeNames: {id: name}, staff: {id: [names]} }
   var SESSION_KEY_PREFIX = "bonita_ol_session_v1_";
   var SUBMISSIONS_KEY = "bonita_ol_submissions_v1";
+  var LOCAL_SUBMISSIONS_KEPT = 20; // see submit -- keeps the per-device backup under Firestore's 1 MiB doc limit
   var LOCAL_WRITE_MARKER_KEY = "bonita_ol_last_write_at_v1"; // when THIS device last wrote locally -- guards the private-backup restore below from clobbering newer unsynced progress with an older cloud snapshot
   var APP_STATE_KEY = "bonita_ol_appstate_v1";
 
@@ -2458,9 +2459,14 @@
         };
       })
     };
+    // This device's own copy is capped: the whole bonita_ol_* slice is
+    // backed up as ONE Firestore doc (1 MiB max), and at ~14 KB an order a
+    // phone sending most lists would outgrow it in a few months, silently
+    // breaking that device's backup. The full history lives in the shared
+    // collection regardless.
     var submissions = readJSON(SUBMISSIONS_KEY, []);
     submissions.push(record);
-    writeJSON(SUBMISSIONS_KEY, submissions);
+    writeJSON(SUBMISSIONS_KEY, submissions.slice(-LOCAL_SUBMISSIONS_KEPT));
 
     clearSession(state.store, state.cycle, state.section);
     state.confirmSubmitOpen = false;
