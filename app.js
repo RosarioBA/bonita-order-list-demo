@@ -10,6 +10,10 @@
     return SETTINGS.stores.map(function(s){ return { id:s.id, name:s.name, icon:s.icon }; });
   }
   function defaultStaff(){ return SETTINGS.staff(); }
+  var CYCLES = {
+    sun:{ day:0, label:"Sun" }, mon:{ day:1, label:"Mon" }, tue:{ day:2, label:"Tue" },
+    wed:{ day:3, label:"Wed" }, thu:{ day:4, label:"Thu" }, fri:{ day:5, label:"Fri" }, sat:{ day:6, label:"Sat" }
+  };
   // Populated from saved config at boot (see loadConfig/boot) -- these two
   // start as plain defaults so nothing breaks if boot() hasn't run yet,
   // same spirit as `catalog` being rebuilt fresh from defaultCatalog().
@@ -403,7 +407,8 @@
       state.store = saved.store;
       state.section = saved.section || null;
       state.staffName = saved.staffName || null;
-      state.cycle = saved.cycle || nearestCycle();
+      state.cycle = saved.cycle || nearestCycle(state.store, state.section);
+      fitCycleToList();
       state.screen = saved.screen;
       // Item Catalog has its own "which store's items am I viewing" state,
       // independent of the active order-list store (you can browse the
@@ -413,12 +418,34 @@
     }
   }
 
-  function nearestCycle(){
-    // Wed = 3, Sun = 0. Default to whichever comes first from today.
-    var day = new Date().getDay();
-    var toWed = (3 - day + 7) % 7;
-    var toSun = (0 - day + 7) % 7;
-    return toSun <= toWed ? "sun" : "wed";
+  // Order days ("cycles"). Each list orders on its own days (settings.js
+  // orderDays), Wed + Sun unless it says otherwise. A day's par lives in
+  // "par" + its label -- parWed, parSun, parTue -- so the long-standing
+  // Wed/Sun fields keep working untouched. (CYCLES itself is defined up in
+  // DATA: the initial state calls nearestCycle() before this point runs.)
+  function cyclesFor(store, section){
+    var days = (SETTINGS.orderDays || {})[store + "|" + section];
+    return days && days.length ? days : ["wed", "sun"];
+  }
+  function cyclesForItem(item){
+    return cyclesFor(item.store, isBarCategory(item.category) ? "bar" : "kitchen");
+  }
+  // Whichever of the list's order days comes first from today.
+  function nearestCycle(store, section){
+    var today = new Date().getDay();
+    var best = null, bestDist = 8;
+    cyclesFor(store, section).forEach(function(c){
+      var dist = (CYCLES[c].day - today + 7) % 7;
+      if(dist < bestDist){ best = c; bestDist = dist; }
+    });
+    return best;
+  }
+  // A cycle left over from another list (e.g. "tue" after using DLC Bar,
+  // then switching to Café) gets swapped for this list's nearest day.
+  function fitCycleToList(){
+    if(state.store && state.section && cyclesFor(state.store, state.section).indexOf(state.cycle) === -1){
+      state.cycle = nearestCycle(state.store, state.section);
+    }
   }
 
   function persistAppState(){
@@ -454,8 +481,14 @@
   function itemsForStore(store, section){
     return catalog.filter(function(i){ return i.store === store && isBarCategory(i.category) === (section === "bar"); });
   }
-  function parFor(item, cycle){ return cycle === "wed" ? item.parWed : item.parSun; }
-  function cycleLabel(cycle){ return cycle === "wed" ? "Wed" : "Sun"; }
+  function cycleLabel(cycle){ return CYCLES[cycle] ? CYCLES[cycle].label : cycle; }
+  function parField(cycle){ return "par" + cycleLabel(cycle); }
+  // A day with no par set yet (e.g. DLC Bar's new Tuesday) starts from the
+  // Wed par, so the targets that were already there carry over.
+  function parFor(item, cycle){
+    var p = item[parField(cycle)];
+    return p != null ? p : item.parWed;
+  }
   function sectionLabel(section){ return section === "bar" ? "Bar" : "Kitchen"; }
 
   // Accent-insensitive search (á/ç/etc. shouldn't have to be typed exactly)
@@ -514,7 +547,7 @@
     } else {
       for(var i=0;i<=10;i++) opts.push(i);
     }
-    [item.parWed, item.parSun].forEach(function(p){
+    cyclesForItem(item).map(function(c){ return parFor(item, c); }).forEach(function(p){
       if(p!=null && opts.indexOf(p)===-1) opts.push(p);
     });
     var cv = parseFloat(currentValue);
@@ -1046,8 +1079,9 @@
           (state.searchQuery ? '<button class="search-clear" data-action="clear-search" title="Clear search">✕</button>' : '')+
         '</div>'+
         '<div class="cycle-toggle">'+
-          '<button class="'+(state.cycle==='wed'?'active':'')+'" data-action="set-cycle" data-cycle="wed">Wed cycle</button>'+
-          '<button class="'+(state.cycle==='sun'?'active':'')+'" data-action="set-cycle" data-cycle="sun">Sun cycle</button>'+
+          cyclesFor(state.store, state.section).map(function(c){
+            return '<button class="'+(state.cycle===c?'active':'')+'" data-action="set-cycle" data-cycle="'+c+'">'+cycleLabel(c)+' cycle</button>';
+          }).join("")+
         '</div>'+
         '<div class="progress-line"><span class="num">'+touchedCount+' of '+items.length+' reviewed</span>'+
           '<div class="progress-bar"><i style="width:'+pct+'%"></i></div></div>'+
@@ -1377,8 +1411,9 @@
           '</select></div>'+
         '</div>'+
         '<div class="par-row">'+
-          '<div class="field"><label>Par (Wed)</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" value="'+item.parWed+'" data-action="edit-par-wed" data-item="'+item.id+'"></div>'+
-          '<div class="field"><label>Par (Sun)</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" value="'+item.parSun+'" data-action="edit-par-sun" data-item="'+item.id+'"></div>'+
+          cyclesForItem(item).map(function(c){
+            return '<div class="field"><label>Par ('+cycleLabel(c)+')</label><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" value="'+parFor(item, c)+'" data-action="edit-par" data-cycle="'+c+'" data-item="'+item.id+'"></div>';
+          }).join("")+
         '</div>'+
         '<div class="box-weight" data-role="box-weight">'+packWeightText(item)+'</div>'+
         '<button class="settings-remove-btn" style="margin-top:8px" data-action="request-delete-item" data-item="'+item.id+'">Delete item</button>'+
@@ -1730,6 +1765,7 @@
     }
     else if(action === "pick-section"){
       state.section = el.getAttribute("data-section");
+      fitCycleToList();
       go("name");
     }
     else if(action === "back-to-section"){
@@ -2274,10 +2310,10 @@
       flashSaved(el);
       updateBoxWeight(item);
     }
-    else if(action === "edit-par-wed" || action === "edit-par-sun"){
-      var parField = action === "edit-par-wed" ? "parWed" : "parSun";
-      item[parField] = parseFloat(el.value) || 0;
-      saveCatalogFieldEdit(item.id, parField, item[parField]);
+    else if(action === "edit-par"){
+      var editedPar = parField(el.getAttribute("data-cycle"));
+      item[editedPar] = parseFloat(el.value) || 0;
+      saveCatalogFieldEdit(item.id, editedPar, item[editedPar]);
       // A real edit means this is no longer an invented placeholder par.
       if(item.placeholder){
         item.placeholder = false;

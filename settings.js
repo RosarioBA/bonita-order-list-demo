@@ -18,6 +18,12 @@ window.ORDER_LIST_SETTINGS = {
     };
   },
 
+  // Which days each list orders on, as "store|section". Any list not named
+  // here orders Wed + Sun. Day ids: mon tue wed thu fri sat sun.
+  orderDays: {
+    "dlc|bar": ["tue"]
+  },
+
   // Firebase project the cloud backup and shared catalog/history live in.
   firebase: {
     apiKey: "AIzaSyBtYxo1KYuKrwM9i6CMtfA-voSMUmJdk4c",
