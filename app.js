@@ -1484,6 +1484,10 @@
   function renderSuccess(){
     var sub = state.lastSubmission;
     if(!sub) return "";
+    // Often the same person does both lists -- one tap straight into the
+    // other section's list, same store and name, no going back through
+    // the pickers.
+    var otherSection = sub.section === "bar" ? "kitchen" : "bar";
     var historyNote = "";
     if(state.historyWriteStatus === "pending") historyNote = '<p class="history-status">Adding to shared history…</p>';
     else if(state.historyWriteStatus === "ok") historyNote = '<p class="history-status ok">✓ Added to shared history</p>';
@@ -1500,6 +1504,8 @@
         '<button class="submit-btn" style="max-width:260px" data-action="copy-order-success">📋 Copy order</button>'+
         '<div class="copy-flash" data-role="copy-flash" hidden></div>'+
         '<button class="preview-btn" style="max-width:260px" data-action="print-from-submission">🖨 View / print this order</button>'+
+        '<button class="preview-btn other-section-btn" style="max-width:260px" data-action="do-other-section" data-section="'+otherSection+'">'+
+          (otherSection === "bar" ? "🍹" : "🍳")+' Do the '+sectionLabel(otherSection)+' list too →</button>'+
         '<button class="link-btn" data-action="start-new">Start another list</button>'+
       '</div>'
     );
@@ -2140,6 +2146,16 @@
     else if(action === "start-new"){
       state.store = null; state.section = null; state.staffName = null; state.lastSubmission = null; state.searchQuery = "";
       go("store");
+    }
+    else if(action === "do-other-section"){
+      // Store and name carry over (the name doesn't have to be on the other
+      // section's roster). The cycle is re-fit, since the other list may
+      // order on different days (DLC Bar: Tuesday).
+      state.store = state.lastSubmission.store;
+      state.section = el.getAttribute("data-section");
+      state.lastSubmission = null; state.searchQuery = "";
+      fitCycleToList();
+      go("order");
     }
   });
 
