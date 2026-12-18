@@ -617,7 +617,27 @@ input{font-family:inherit; color:inherit;}
 .print-row b{font-variant-numeric:tabular-nums; white-space:nowrap;}
 .print-empty{color:var(--text-muted); padding:24px 0; text-align:center;}
 
+/* ---------- order note (preview) ---------- */
+.order-note{display:flex; flex-direction:column; gap:6px; margin:0 0 18px;}
+.order-note-label{font-size:.9rem; font-weight:700; color:var(--text);}
+.order-note-label i{font-weight:500; color:var(--text-muted);}
+.order-note-input{
+  width:100%; resize:vertical; min-height:76px; padding:10px 12px;
+  border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+  background:var(--surface); color:var(--text); font:inherit; font-size:16px; line-height:1.4;
+}
+.order-note-input:focus{outline:none; border-color:var(--accent);}
+.order-note-input::placeholder{color:var(--text-faint);}
+.order-note-hint{font-size:.76rem; color:var(--text-muted);}
+.print-note{
+  margin:0 0 18px; padding:10px 12px; border-left:3px solid var(--accent);
+  background:var(--surface-2); border-radius:6px; font-size:.92rem; white-space:pre-wrap;
+}
+.print-only{display:none;}
+
 @media print{
+  .print-only{display:block !important;}
+  .print-note{background:none; border-left-color:#000; color:#000;}
   .no-print{display:none !important;}
   body, .print-page{background:#fff !important; color:#000 !important;}
   .print-header{border-bottom-color:#000;}

@@ -1768,6 +1768,10 @@
   // (into WhatsApp, email, Notes, whatever) is the reliable path here.
   function buildPrintText(d){
     var lines = [d.storeName+" ("+sectionLabel(d.section)+") — Order", cycleLabel(d.cycle)+" cycle · "+d.date+" · prepared by "+d.staffName, ""];
+    // The note goes near the top, so whoever pastes this into the email to
+    // the supplier sees it before the list.
+    var note = (d.note || "").trim();
+    if(note) lines.push("Note: "+note, "");
     var groups = groupPrintLines(d.items);
     if(groups.length === 0){
       lines.push("Nothing to order this cycle.");
@@ -1794,7 +1798,7 @@
         return touched && !i.skipped && (parseFloat(i.order)||0) > 0;
       })
       .map(function(i){ return { item: i, order: parseFloat(i.order) || 0 }; });
-    return { storeName: sub.storeName, section: sub.section, cycle: sub.cycle, staffName: sub.staffName, date: sub.date, items: subLines };
+    return { storeName: sub.storeName, section: sub.section, cycle: sub.cycle, staffName: sub.staffName, date: sub.date, items: subLines, note: sub.note || "" };
   }
 
   // Shared clipboard-copy + flash-message behavior, used by the print
@@ -1867,6 +1871,19 @@
           '<h1>'+escHtml(d.storeName)+' ('+sectionLabel(d.section)+') — Order</h1>'+
           '<p>'+cycleLabel(d.cycle)+' cycle · '+escHtml(d.date)+' · prepared by '+escHtml(d.staffName)+'</p>'+
         '</div>'+
+        // Before sending: an editable note box (kept out of the printout,
+        // which shows the plain note instead). After sending: just the note.
+        (canSubmit
+          ? '<label class="no-print order-note">'+
+              '<span class="order-note-label">Note for this order <i>(optional · opcional)</i></span>'+
+              '<textarea class="order-note-input" rows="3" data-action="input-order-note" '+
+                'placeholder="e.g. Deliver after 10am · Out of oat milk, ordered extra">'+escHtml(d.note || "")+'</textarea>'+
+              '<span class="order-note-hint">Included when you copy or share the order.</span>'+
+            '</label>'
+          : '')+
+        ((d.note || "").trim()
+          ? '<div class="print-note'+(canSubmit ? ' print-only' : '')+'"><b>Note:</b> '+escHtml(d.note.trim())+'</div>'
+          : '')+
         groupsHtml+
         '<p class="no-print print-hint">Can\'t copy? Just tap-and-hold on the list above to select and copy it manually.</p>'+
       '</div>'+
@@ -1882,6 +1899,12 @@
   // tripped someone up on an iPad. Selecting the existing text on focus
   // means typing a fresh number always just replaces it, like tapping a
   // calculator field.
+  // The order note is typed without re-rendering (to keep the cursor), so
+  // the printed copy of it would be stale -- rebuild just before printing.
+  window.addEventListener("beforeprint", function(){
+    if(state.screen === "print") render();
+  });
+
   app.addEventListener("focusin", function(e){
     var el = e.target;
     if(el.tagName === "INPUT" && el.classList.contains("cell-input")) el.select();
@@ -2147,7 +2170,7 @@
       });
       state.printData = {
         storeName: previewStoreName, section: state.section, cycle: state.cycle, staffName: state.staffName,
-        date: new Date().toISOString().slice(0,10), items: lines
+        date: new Date().toISOString().slice(0,10), items: lines, note: previewSession.note || ""
       };
       state.printReturnTo = "order";
       go("print");
@@ -2317,6 +2340,17 @@
     var el = e.target;
     var action = el.getAttribute("data-action");
     if(!action) return;
+
+    // The order note is saved with the list's session (so it survives going
+    // back to the list and returning) and cleared with it on submit. No
+    // re-render, so typing never loses the cursor.
+    if(action === "input-order-note"){
+      var noteSession = loadSession(state.store, state.cycle, state.section);
+      noteSession.note = el.value;
+      saveSession(state.store, state.cycle, state.section, noteSession);
+      if(state.printData) state.printData.note = el.value;
+      return;
+    }
 
     if(action === "search-query" || action === "search-catalog"){
       if(action === "search-query") state.searchQuery = el.value;
@@ -2592,6 +2626,8 @@
       section: state.section,
       cycle: state.cycle,
       staffName: state.staffName,
+      // null rather than undefined/"" when empty: Firestore rejects undefined.
+      note: (session.note || "").trim() || null,
       itemCount: items.length,
       items: items.map(function(item){
         var e = entryFor(session, item);
