@@ -224,6 +224,13 @@ input{font-family:inherit; color:inherit;}
 .icon-btn:active{transform:scale(.94);}
 .icon-btn-label{font-size:.56rem; font-weight:700; color:var(--text-muted); line-height:1; white-space:nowrap;}
 
+/* Order screen: keep the four top buttons on one row beside the title on a
+   phone. The buttons don't shrink, the title wraps onto two lines instead. */
+.order-top{gap:8px;}
+.order-top .identity{flex:1 1 auto; min-width:0;}
+.order-top .header-actions{flex:0 0 auto; gap:5px; flex-wrap:nowrap;}
+.order-top .icon-btn{padding:4px 7px;}
+@media (max-width:370px){ .order-top .identity .store{font-size:1.05rem;} }
 .cycle-row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
 .icon-btn.help-btn{border-color:transparent; background:none;}
 .cycle-toggle{

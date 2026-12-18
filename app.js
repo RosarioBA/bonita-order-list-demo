@@ -1070,7 +1070,7 @@
 
     return (
       '<div class="app-header">'+
-        '<div class="row1">'+
+        '<div class="row1 order-top">'+
           '<div class="identity"><span class="store">'+escHtml(storeName)+' · '+sectionLabel(state.section)+'</span><span class="staff">'+escHtml(state.staffName)+'</span></div>'+
           '<div class="header-actions">'+
             '<button class="icon-btn" data-action="open-item-info" title="Item catalog"><span>📖</span><span class="icon-btn-label">Catalog</span></button>'+
