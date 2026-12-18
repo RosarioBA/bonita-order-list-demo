@@ -231,6 +231,12 @@ input{font-family:inherit; color:inherit;}
 .order-top .header-actions{flex:0 0 auto; gap:5px; flex-wrap:nowrap;}
 .order-top .icon-btn{padding:4px 7px;}
 @media (max-width:370px){ .order-top .identity .store{font-size:1.05rem;} }
+/* iPad and wider: there's room, so the top buttons (and Help) get bigger. */
+@media (min-width:700px){
+  .order-top .header-actions{gap:6px;}
+  .order-top .icon-btn, .icon-btn.help-btn{min-width:48px; min-height:44px; padding:5px 11px; font-size:1.15rem; gap:2px;}
+  .order-top .icon-btn-label, .icon-btn.help-btn .icon-btn-label{font-size:.62rem;}
+}
 .cycle-row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
 .icon-btn.help-btn{border-color:transparent; background:none;}
 .cycle-toggle{
