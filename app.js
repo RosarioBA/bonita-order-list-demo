@@ -469,6 +469,15 @@
   function fmt(n){
     return Number(n||0).toLocaleString("pt-PT", { maximumFractionDigits: 1 });
   }
+
+  // Today as "YYYY-MM-DD" in the device's own time zone. toISOString() is
+  // UTC, which stamped lists sent just after midnight with the day before
+  // (and, at the start of a month, filed them under the previous month).
+  function todayLocal(){
+    var d = new Date();
+    var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
   // Short label shown right on the Have/Order boxes so no one has to guess
   // whether the number they're typing means units or boxes. Drops any
   // parenthetical supplier-pack detail ("units (x10)" -> "units") since
@@ -1893,18 +1902,18 @@
 
   /* ============================= EVENTS ============================= */
 
-  // Tapping into a Have/Order box with a value already in it (most often
-  // "0") otherwise just drops the cursor at the end -- the next digit typed
-  // appends instead of replacing ("0" + "2" = "02"), which is exactly what
-  // tripped someone up on an iPad. Selecting the existing text on focus
-  // means typing a fresh number always just replaces it, like tapping a
-  // calculator field.
   // The order note is typed without re-rendering (to keep the cursor), so
   // the printed copy of it would be stale -- rebuild just before printing.
   window.addEventListener("beforeprint", function(){
     if(state.screen === "print") render();
   });
 
+  // Tapping into a Have/Order box with a value already in it (most often
+  // "0") otherwise just drops the cursor at the end -- the next digit typed
+  // appends instead of replacing ("0" + "2" = "02"), which is exactly what
+  // tripped someone up on an iPad. Selecting the existing text on focus
+  // means typing a fresh number always just replaces it, like tapping a
+  // calculator field.
   app.addEventListener("focusin", function(e){
     var el = e.target;
     if(el.tagName === "INPUT" && el.classList.contains("cell-input")) el.select();
@@ -2170,7 +2179,7 @@
       });
       state.printData = {
         storeName: previewStoreName, section: state.section, cycle: state.cycle, staffName: state.staffName,
-        date: new Date().toISOString().slice(0,10), items: lines, note: previewSession.note || ""
+        date: todayLocal(), items: lines, note: previewSession.note || ""
       };
       state.printReturnTo = "order";
       go("print");
@@ -2620,7 +2629,7 @@
     var session = loadSession(state.store, state.cycle, state.section);
     var storeName = STORES.filter(function(s){return s.id===state.store;})[0].name;
     var record = {
-      date: new Date().toISOString().slice(0,10),
+      date: todayLocal(),
       store: state.store,
       storeName: storeName,
       section: state.section,
