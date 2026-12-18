@@ -470,6 +470,10 @@
     return Number(n||0).toLocaleString("pt-PT", { maximumFractionDigits: 1 });
   }
 
+  // Testing helpers (like "Fill test data") only show when the address has
+  // ?test in it, e.g. https://…/bonita-order-list-demo/?test
+  var TEST_MODE = /[?&]test(=|&|$)/.test(window.location.search);
+
   // Today as "YYYY-MM-DD" in the device's own time zone. toISOString() is
   // UTC, which stamped lists sent just after midnight with the day before
   // (and, at the start of a month, filed them under the previous month).
@@ -1114,7 +1118,9 @@
       '<div class="list-body">'+groupsHtml+'</div>'+
       '<div class="bottom-bar">'+
         '<button class="submit-btn" data-action="preview-print">🖨 Preview list</button>'+
-        '<button class="link-btn" data-action="fill-test-data">⚡ Fill test data (testing only)</button>'+
+        // Only when the app is opened with ?test in the address, so staff
+        // can't fill a real list with made-up numbers by accident.
+        (TEST_MODE ? '<button class="link-btn" data-action="fill-test-data">⚡ Fill test data (testing only)</button>' : '')+
       '</div>'+
       (state.haveOrderInfoOpen ? renderHaveOrderInfoSheet() : "")+
       (state.guideOpen ? renderGuideSheet() : "")
@@ -2145,7 +2151,7 @@
       catalog = loadCatalog();
       render();
     }
-    else if(action === "fill-test-data"){
+    else if(action === "fill-test-data" && TEST_MODE){
       // Testing convenience only: fills every untouched item with "0 on
       // hand" (full par ordered) so a full test submit doesn't require
       // tapping through the whole list by hand. Leaves anything already

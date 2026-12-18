@@ -83,6 +83,14 @@ your behalf since it needs your own Google account. Takes about 5 minutes:
 No build step, no CI — it's the same plain HTML/CSS/JS file as the other prototype, so pushing a
 new commit is the entire deploy process.
 
+- **Updates show up on the next refresh.** GitHub Pages tells browsers to reuse files for 10
+  minutes; a small loader in `index.html` checks with the server for a newer `styles.css`,
+  `settings.js`, `catalog.js` and `app.js` before loading them, so nobody waits that out. Add any
+  new local file to its `files` list rather than as a plain `<script>`/`<link>` tag.
+- **Testing helpers are hidden from staff.** Open the app with `?test` at the end of the address
+  (e.g. `https://<username>.github.io/<repo-name>/?test`) to show "⚡ Fill test data" on the order
+  screen.
+
 ## Known limitations (same as the original prototype, see its README for full detail)
 
 No login, no shared backend between different people (each person's data is private to them, by

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Order List</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=DM+Sans:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap">
-<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
@@ -17,8 +16,47 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="settings.js"></script>
-<script src="catalog.js"></script>
-<script src="app.js"></script>
+<script>
+  // Makes phones pick up a new version right away instead of after up to
+  // 10 minutes. GitHub Pages tells browsers to reuse these files for 10
+  // minutes, so first ask the server whether each one changed
+  // (cache:"no-cache" is a cheap "has it changed?" check that refreshes the
+  // browser's copy when it has), then load them as normal. If that check
+  // fails or is slow (bad Wi-Fi, offline), the app still loads whatever
+  // copy the browser already has, after at most 3 seconds.
+  (function(){
+    var files = ["styles.css", "settings.js", "catalog.js", "app.js"];
+    function check(url){
+      try{ return fetch(url, { cache: "no-cache" }).catch(function(){}); }
+      catch(e){ return Promise.resolve(); }
+    }
+    var checks = window.Promise ? Promise.all(files.map(check)) : null;
+    var started = false;
+    function load(){
+      if(started) return;
+      started = true;
+      files.forEach(function(f){
+        var el;
+        if(/\.css$/.test(f)){
+          el = document.createElement("link");
+          el.rel = "stylesheet";
+          el.href = f;
+          document.head.appendChild(el);
+        } else {
+          el = document.createElement("script");
+          el.src = f;
+          el.async = false; // run in this order: settings, catalog, app
+          document.body.appendChild(el);
+        }
+      });
+    }
+    if(checks){
+      checks.then(load, load);
+      setTimeout(load, 3000);
+    } else {
+      load();
+    }
+  })();
+</script>
 </body>
 </html>
