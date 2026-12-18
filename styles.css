@@ -214,7 +214,7 @@ input{font-family:inherit; color:inherit;}
 .icon-btn{
   background:var(--surface);
   border:1px solid var(--border);
-  border-radius:999px;
+  border-radius:var(--radius-sm);
   min-width:38px; min-height:38px;
   padding:4px 10px;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
@@ -224,6 +224,8 @@ input{font-family:inherit; color:inherit;}
 .icon-btn:active{transform:scale(.94);}
 .icon-btn-label{font-size:.56rem; font-weight:700; color:var(--text-muted); line-height:1; white-space:nowrap;}
 
+.cycle-row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.icon-btn.help-btn{border-color:transparent; background:none;}
 .cycle-toggle{
   display:inline-flex;
   background:var(--surface-2);

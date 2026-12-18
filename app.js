@@ -1073,7 +1073,6 @@
         '<div class="row1">'+
           '<div class="identity"><span class="store">'+escHtml(storeName)+' · '+sectionLabel(state.section)+'</span><span class="staff">'+escHtml(state.staffName)+'</span></div>'+
           '<div class="header-actions">'+
-            '<button class="icon-btn" data-action="open-guide" title="How this list works"><span>?</span><span class="icon-btn-label">Help</span></button>'+
             '<button class="icon-btn" data-action="open-item-info" title="Item catalog"><span>📖</span><span class="icon-btn-label">Catalog</span></button>'+
             '<button class="icon-btn" data-action="open-history" title="Order history"><span>🕑</span><span class="icon-btn-label">History</span></button>'+
             '<button class="icon-btn" data-action="open-settings" title="Settings (preview)"><span>⚙</span><span class="icon-btn-label">Settings</span></button>'+
@@ -1084,10 +1083,15 @@
           '<input type="text" class="search-input" placeholder="Search items…" value="'+escHtml(state.searchQuery)+'" data-action="search-query">'+
           (state.searchQuery ? '<button class="search-clear" data-action="clear-search" title="Clear search">✕</button>' : '')+
         '</div>'+
-        '<div class="cycle-toggle">'+
-          cyclesFor(state.store, state.section).map(function(c){
-            return '<button class="'+(state.cycle===c?'active':'')+'" data-action="set-cycle" data-cycle="'+c+'">'+cycleLabel(c)+' cycle</button>';
-          }).join("")+
+        // Help sits at the far end of the order-day row: easy to spot for
+        // someone new, without taking first place among the buttons above.
+        '<div class="cycle-row">'+
+          '<div class="cycle-toggle">'+
+            cyclesFor(state.store, state.section).map(function(c){
+              return '<button class="'+(state.cycle===c?'active':'')+'" data-action="set-cycle" data-cycle="'+c+'">'+cycleLabel(c)+' cycle</button>';
+            }).join("")+
+          '</div>'+
+          '<button class="icon-btn help-btn" data-action="open-guide" title="How this list works"><span>?</span><span class="icon-btn-label">Help</span></button>'+
         '</div>'+
         '<div class="progress-line"><span class="num">'+touchedCount+' of '+items.length+' reviewed</span>'+
           '<div class="progress-bar"><i style="width:'+pct+'%"></i></div></div>'+
