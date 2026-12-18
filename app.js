@@ -370,6 +370,7 @@
     confirmDeleteItem: null, // itemId pending delete confirmation on Item Catalog, or null
     addItemOpen: false, // whether the "Add item" sheet is open on Item Catalog
     haveOrderInfoOpen: false, // whether the Have/Order explainer sheet is open on the order screen
+    guideOpen: false, // whether the "?" how-this-list-works guide is open on the order screen
     reorderSupplier: null, // supplier name currently in drag-to-reorder mode on Item Info, or null
     reorderSection: null, // "food" | "bar" -- which half of that supplier is being reordered
     historyItems: undefined, // undefined = not fetched yet, null = loading, array = loaded (shared across everyone)
@@ -1072,6 +1073,7 @@
         '<div class="row1">'+
           '<div class="identity"><span class="store">'+escHtml(storeName)+' · '+sectionLabel(state.section)+'</span><span class="staff">'+escHtml(state.staffName)+'</span></div>'+
           '<div class="header-actions">'+
+            '<button class="icon-btn" data-action="open-guide" title="How this list works"><span>?</span><span class="icon-btn-label">Help</span></button>'+
             '<button class="icon-btn" data-action="open-item-info" title="Item catalog"><span>📖</span><span class="icon-btn-label">Catalog</span></button>'+
             '<button class="icon-btn" data-action="open-history" title="Order history"><span>🕑</span><span class="icon-btn-label">History</span></button>'+
             '<button class="icon-btn" data-action="open-settings" title="Settings (preview)"><span>⚙</span><span class="icon-btn-label">Settings</span></button>'+
@@ -1101,7 +1103,8 @@
         '<button class="submit-btn" data-action="preview-print">🖨 Preview list</button>'+
         '<button class="link-btn" data-action="fill-test-data">⚡ Fill test data (testing only)</button>'+
       '</div>'+
-      (state.haveOrderInfoOpen ? renderHaveOrderInfoSheet() : "")
+      (state.haveOrderInfoOpen ? renderHaveOrderInfoSheet() : "")+
+      (state.guideOpen ? renderGuideSheet() : "")
     );
   }
 
@@ -1214,6 +1217,61 @@
             '<i>Pedir</i> — cuántos pedir. Esto es lo que se envía al proveedor.</p>'+
           '<div class="sheet-actions">'+
             '<button class="btn-primary" data-action="close-have-order-info">Got it</button>'+
+          '</div>'+
+        '</div>'+
+      '</div>'
+    );
+  }
+
+  // "?" guide for someone new: walks through every part of the order
+  // screen, top to bottom, in English + Spanish (same pairing as the
+  // Have/Order explainer). The little dots/badges are the real elements,
+  // so what's described here looks exactly like what's on the list.
+  function renderGuideSheet(){
+    function item(icon, en, es){
+      return (
+        '<div class="guide-item">'+
+          '<span class="guide-icon">'+icon+'</span>'+
+          '<p>'+en+'<br><i>'+es+'</i></p>'+
+        '</div>'
+      );
+    }
+    return (
+      '<div class="overlay" data-action="close-guide">'+
+        '<div class="sheet guide-sheet" data-action="noop">'+
+          '<h3>How this list works</h3>'+
+          '<p class="guide-intro">Go down the list, count what\'s on the shelf, and the app works out what to order.<br>'+
+            '<i>Recorre la lista, cuenta lo que hay en el estante y la app calcula qué pedir.</i></p>'+
+
+          '<h4>At the top · Arriba</h4>'+
+          item('📖', '<b>Catalog</b> — every item, with its par and details.', '<b>Catálogo</b> — todos los productos, con su par y detalles.')+
+          item('🕑', '<b>History</b> — lists already sent, by month.', '<b>Historial</b> — listas ya enviadas, por mes.')+
+          item('⚙', '<b>Settings</b> — staff names and locations.', '<b>Ajustes</b> — nombres del personal y locales.')+
+          item('⇄', '<b>Switch</b> — change location, Kitchen/Bar, or your name.', '<b>Cambiar</b> — cambia de local, Cocina/Bar o tu nombre.')+
+          item('📅', '<b>Order day</b> (Wed / Sun…) — pick the order you\'re doing. Each day has its own targets.', '<b>Día de pedido</b> (Mié / Dom…) — elige el pedido que haces. Cada día tiene sus propias cantidades.')+
+          item('👁', '<b>Show only unreviewed</b> — hides what you\'ve already done.', '<b>Mostrar solo pendientes</b> — oculta lo que ya hiciste.')+
+
+          '<h4>Each item · Cada producto</h4>'+
+          item('<span class="status-dot"></span>', 'Grey dot — not done yet.', 'Punto gris — todavía no hecho.')+
+          item('<span class="status-dot done"></span>', 'Green dot — counted.', 'Punto verde — contado.')+
+          item('<span class="status-dot skipped"></span>', 'Skipped — not ordering it this time.', 'Saltado — no se pide esta vez.')+
+          item('ⓘ', 'Tap the <b>name</b> to see how it comes (box size, weight…).', 'Toca el <b>nombre</b> para ver cómo viene (caja, peso…).')+
+          item('🎯', '<b>Par</b> — how much we want on the shelf after the delivery.', '<b>Par</b> — cuánto queremos en el estante después de la entrega.')+
+          item('<span class="est-badge">est.</span>', 'The par is a guess — check it if it looks wrong.', 'El par es aproximado — revísalo si parece raro.')+
+          item('🔢', '<b>Have</b> — count what\'s there now and pick the number.', '<b>Tienes</b> — cuenta lo que hay ahora y elige el número.')+
+          item('🛒', '<b>Order</b> — filled in for you (par − have). You can change it.', '<b>Pedir</b> — se rellena solo (par − tienes). Puedes cambiarlo.')+
+          item('<span class="guide-manual-dot"></span>', 'Blue dot — you changed the order by hand. “↺ reset” puts it back.', 'Punto azul — cambiaste el pedido a mano. “↺ reset” lo devuelve.')+
+          item('<span class="guide-chip">Skip</span>', 'Not ordering this item today. Tap ↺ to undo.', 'No se pide hoy. Toca ↺ para deshacer.')+
+
+          '<h4>Suppliers · Proveedores</h4>'+
+          item('▾', 'Items are grouped by supplier. Tap the name to fold the group.', 'Los productos van por proveedor. Toca el nombre para plegar el grupo.')+
+          item('<span class="guide-chip">Skip rest</span>', 'Skips everything left in that supplier.', 'Salta todo lo que queda de ese proveedor.')+
+
+          '<h4>When you\'re done · Al terminar</h4>'+
+          item('🖨', '<b>Preview list</b> — check the order, then tap <b>Submit list</b>.', '<b>Ver lista</b> — revisa el pedido y toca <b>Submit list</b> para enviarlo.')+
+
+          '<div class="sheet-actions">'+
+            '<button class="btn-primary" data-action="close-guide">Got it · Entendido</button>'+
           '</div>'+
         '</div>'+
       '</div>'
@@ -1984,6 +2042,14 @@
     }
     else if(action === "close-have-order-info"){
       state.haveOrderInfoOpen = false;
+      render();
+    }
+    else if(action === "open-guide"){
+      state.guideOpen = true;
+      render();
+    }
+    else if(action === "close-guide"){
+      state.guideOpen = false;
       render();
     }
     else if(action === "clear-catalog-search"){
