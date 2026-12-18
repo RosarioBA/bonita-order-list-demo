@@ -785,3 +785,18 @@ input{font-family:inherit; color:inherit;}
   padding:3px 9px; pointer-events:none; opacity:.85;
 }
 .cloud-status-badge:empty{display:none;}
+
+/* ---------- order list: easier-to-read row text ----------
+   A moderate bump for the order list only (Item Catalog keeps its own
+   sizes). Was: names 13px, par line 10.5px, unit words 9px, notes 11px,
+   supplier headings 11.5px, "Skip rest" 11px. */
+.item-row-wrap .item-name{font-size:15px;}
+.item-row-wrap .name-es-line{font-size:14px;}
+.item-row-wrap .row-hint{font-size:13px;}
+.item-row-wrap .row-category{font-size:13px;}
+.item-row-wrap .staff-note{font-size:13px;}
+.item-row-wrap .row-note{font-size:13px;}
+.item-row-wrap .cell-unit{font-size:11px;}
+.item-row-wrap .skip-btn{font-size:14px;}
+button.supplier-head h2{font-size:13px;}
+.section-actions .skip-section-btn{font-size:13px; padding:6px 12px;}
