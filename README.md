@@ -72,6 +72,12 @@ your behalf since it needs your own Google account. Takes about 5 minutes:
    ```
 7. Commit and push the updated `index.html`.
 
+## Trying it on this computer
+
+Run `node .serve.cjs` in this folder, then open http://localhost:8000 — or, on a phone on the same
+Wi-Fi, `http://<this computer's IP>:8000`. It only serves the app's own files (no `.git`, nothing
+outside this folder), and `?test` works the same as on the live site.
+
 ## Deploying to GitHub Pages
 
 1. Push this repo to GitHub (if it isn't already).
