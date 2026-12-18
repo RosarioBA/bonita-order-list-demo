@@ -557,7 +557,14 @@ input{font-family:inherit; color:inherit;}
 .history-row-main b{font-family:"Fraunces",serif; font-size:1.02rem;}
 .history-meta{font-size:.78rem; color:var(--text-muted);}
 .history-chevron{color:var(--text-faint); font-size:1.1rem;}
-.history-list{padding-top:16px;}
+.history-list{padding-top:16px; gap:26px;}
+.history-month{display:flex; flex-direction:column; gap:10px;}
+.history-month-head{
+  display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+  padding:0 6px 8px; border-bottom:2px solid var(--border);
+}
+.history-month-head h2{font-family:"Fraunces",serif; font-size:1.25rem; color:var(--text);}
+.history-month-count{font-size:.78rem; font-weight:700; color:var(--text-muted); font-variant-numeric:tabular-nums;}
 
 /* ---------- printable order ---------- */
 .print-page{max-width:640px; margin:0 auto; padding:16px 18px 40px;}

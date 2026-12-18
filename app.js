@@ -1544,6 +1544,15 @@
       });
   }
 
+  // "2026-12" -> "December 2026". Parsed by hand rather than via Date so a
+  // UTC-vs-local timezone shift can't push an order into the wrong month.
+  function monthLabel(key){
+    var names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    var parts = key.split("-");
+    var mi = parseInt(parts[1], 10) - 1;
+    return (names[mi] && parts[0]) ? names[mi]+" "+parts[0] : "Unknown date";
+  }
+
   function renderHistory(){
     var body;
     var loaded = isFirebaseConfigured() && state.historyItems && !state.historyError;
@@ -1561,15 +1570,34 @@
     } else if(items.length === 0){
       body = '<div class="empty-search">No orders submitted yet for this filter.</div>';
     } else {
-      body = items.map(function(sub){
+      // Items arrive newest-first, so grouping consecutive rows by their
+      // "YYYY-MM" keeps the months in order without a separate sort.
+      var months = [];
+      items.forEach(function(sub){
+        var key = String(sub.date || "").slice(0,7);
+        var last = months[months.length-1];
+        if(!last || last.key !== key){ last = { key: key, subs: [] }; months.push(last); }
+        last.subs.push(sub);
+      });
+      body = months.map(function(m){
         return (
-          '<button class="history-row" data-action="view-history-item" data-id="'+escHtml(sub.id)+'">'+
-            '<span class="history-row-main">'+
-              '<b>'+escHtml(sub.storeName)+' · '+sectionLabel(sub.section)+' · '+cycleLabel(sub.cycle)+'</b>'+
-              '<span class="history-meta">'+escHtml(sub.date)+' · '+escHtml(sub.staffName)+' · '+escHtml(sub.itemCount)+' items</span>'+
-            '</span>'+
-            '<span class="history-chevron">›</span>'+
-          '</button>'
+          '<section class="history-month">'+
+            '<div class="history-month-head">'+
+              '<h2>'+escHtml(monthLabel(m.key))+'</h2>'+
+              '<span class="history-month-count">'+m.subs.length+' order'+(m.subs.length===1?'':'s')+'</span>'+
+            '</div>'+
+            m.subs.map(function(sub){
+              return (
+                '<button class="history-row" data-action="view-history-item" data-id="'+escHtml(sub.id)+'">'+
+                  '<span class="history-row-main">'+
+                    '<b>'+escHtml(sub.storeName)+' · '+sectionLabel(sub.section)+' · '+cycleLabel(sub.cycle)+'</b>'+
+                    '<span class="history-meta">'+escHtml(sub.date)+' · '+escHtml(sub.staffName)+' · '+escHtml(sub.itemCount)+' items</span>'+
+                  '</span>'+
+                  '<span class="history-chevron">›</span>'+
+                '</button>'
+              );
+            }).join("")+
+          '</section>'
         );
       }).join("");
     }
