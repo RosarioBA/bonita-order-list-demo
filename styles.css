@@ -565,6 +565,16 @@ input{font-family:inherit; color:inherit;}
 }
 .history-month-head h2{font-family:"Fraunces",serif; font-size:1.25rem; color:var(--text);}
 .history-month-count{font-size:.78rem; font-weight:700; color:var(--text-muted); font-variant-numeric:tabular-nums;}
+.history-pager{display:flex; justify-content:space-between; gap:10px;}
+.history-page-btn{
+  flex:1; min-height:46px; padding:10px 14px; font:inherit; font-size:.88rem; font-weight:700;
+  background:var(--surface); color:var(--accent); border:1px solid var(--border);
+  border-radius:var(--radius-md); box-shadow:var(--shadow); cursor:pointer;
+}
+.history-page-btn.older{text-align:left;}
+.history-page-btn.newer{text-align:right;}
+.history-page-btn:active{background:var(--surface-2);}
+.history-page-btn.is-empty{visibility:hidden;}
 
 /* ---------- printable order ---------- */
 .print-page{max-width:640px; margin:0 auto; padding:16px 18px 40px;}

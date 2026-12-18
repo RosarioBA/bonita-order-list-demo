@@ -375,6 +375,9 @@
     historyItems: undefined, // undefined = not fetched yet, null = loading, array = loaded (shared across everyone)
     historyError: false,
     historyFilter: null, // "store-section" key, or null for "All"
+    historyMonth: null, // "YYYY-MM" being shown, or null = the newest month that has orders
+    historyOlder: null, // "YYYY-MM" of the nearest older month with orders, or null if none
+    historyNewer: null, // same, for newer
     historyReturnTo: null,
     historyWriteStatus: null, // null | "pending" | "ok" | "error" | "unavailable" -- shown on the success screen
     historyWriteError: null, // actual Firestore error code/message, shown alongside historyWriteStatus "error"
@@ -1528,20 +1531,54 @@
       render();
       return;
     }
-    firebase.firestore().collection("shared_submissions").orderBy("submittedAt", "desc").limit(50).get()
-      .then(function(snap){
-        state.historyItems = snap.docs.map(function(doc){
-          var data = doc.data();
-          data.id = doc.id;
-          return data;
+    // One month per page. Months are found from each order's "YYYY-MM-DD"
+    // date string, so "older"/"newer" jump straight to the nearest month
+    // that actually has orders instead of stepping through empty ones.
+    var col = firebase.firestore().collection("shared_submissions");
+    var token = state.historyLoadToken = (state.historyLoadToken || 0) + 1;
+    var monthKeyOf = function(snap){ return snap.empty ? null : String(snap.docs[0].data().date || "").slice(0,7) || null; };
+    var findMonth = state.historyMonth
+      ? Promise.resolve(state.historyMonth)
+      : col.orderBy("date", "desc").limit(1).get().then(monthKeyOf);
+    findMonth
+      .then(function(month){
+        if(token !== state.historyLoadToken) return;
+        if(!month){ state.historyItems = []; render(); return; }
+        state.historyMonth = month;
+        var start = month+"-01", end = nextMonthKey(month)+"-01";
+        return Promise.all([
+          col.where("date", ">=", start).where("date", "<", end).orderBy("date", "desc").get(),
+          col.where("date", "<", start).orderBy("date", "desc").limit(1).get(),
+          col.where("date", ">=", end).orderBy("date", "asc").limit(1).get()
+        ]).then(function(res){
+          if(token !== state.historyLoadToken) return;
+          var stamp = function(s){ return s.submittedAt && s.submittedAt.toMillis ? s.submittedAt.toMillis() : 0; };
+          state.historyItems = res[0].docs.map(function(doc){
+            var data = doc.data();
+            data.id = doc.id;
+            return data;
+          }).sort(function(a, b){
+            // newest first: by day, then by exact send time within a day
+            return a.date < b.date ? 1 : a.date > b.date ? -1 : stamp(b) - stamp(a);
+          });
+          state.historyOlder = monthKeyOf(res[1]);
+          state.historyNewer = monthKeyOf(res[2]);
+          render();
         });
-        render();
       })
       .catch(function(){
+        if(token !== state.historyLoadToken) return;
         state.historyItems = [];
         state.historyError = true;
         render();
       });
+  }
+
+  // "2026-12" -> "2027-01"
+  function nextMonthKey(key){
+    var parts = key.split("-");
+    var y = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+    return m === 12 ? (y+1)+"-01" : y+"-"+(m < 9 ? "0" : "")+(m+1);
   }
 
   // "2026-12" -> "December 2026". Parsed by hand rather than via Date so a
@@ -1567,39 +1604,43 @@
       body = '<div class="empty-search">Couldn\'t load shared history right now. Check your connection and try again.</div>';
     } else if(state.historyItems.length === 0){
       body = '<div class="empty-search">No orders submitted yet.</div>';
-    } else if(items.length === 0){
-      body = '<div class="empty-search">No orders submitted yet for this filter.</div>';
     } else {
-      // Items arrive newest-first, so grouping consecutive rows by their
-      // "YYYY-MM" keeps the months in order without a separate sort.
-      var months = [];
-      items.forEach(function(sub){
-        var key = String(sub.date || "").slice(0,7);
-        var last = months[months.length-1];
-        if(!last || last.key !== key){ last = { key: key, subs: [] }; months.push(last); }
-        last.subs.push(sub);
-      });
-      body = months.map(function(m){
+      var pager = function(){
+        var btn = function(month, label, cls){
+          return month
+            ? '<button class="history-page-btn '+cls+'" data-action="history-month" data-month="'+escHtml(month)+'">'+label+'</button>'
+            : '<span class="history-page-btn '+cls+' is-empty"></span>';
+        };
         return (
-          '<section class="history-month">'+
-            '<div class="history-month-head">'+
-              '<h2>'+escHtml(monthLabel(m.key))+'</h2>'+
-              '<span class="history-month-count">'+m.subs.length+' order'+(m.subs.length===1?'':'s')+'</span>'+
-            '</div>'+
-            m.subs.map(function(sub){
-              return (
-                '<button class="history-row" data-action="view-history-item" data-id="'+escHtml(sub.id)+'">'+
-                  '<span class="history-row-main">'+
-                    '<b>'+escHtml(sub.storeName)+' · '+sectionLabel(sub.section)+' · '+cycleLabel(sub.cycle)+'</b>'+
-                    '<span class="history-meta">'+escHtml(sub.date)+' · '+escHtml(sub.staffName)+' · '+escHtml(sub.itemCount)+' items</span>'+
-                  '</span>'+
-                  '<span class="history-chevron">›</span>'+
-                '</button>'
-              );
-            }).join("")+
-          '</section>'
+          '<nav class="history-pager">'+
+            btn(state.historyOlder, '‹ '+escHtml(monthLabel(state.historyOlder || "")), "older")+
+            btn(state.historyNewer, escHtml(monthLabel(state.historyNewer || ""))+' ›', "newer")+
+          '</nav>'
         );
-      }).join("");
+      };
+      var rows = items.length === 0
+        ? '<div class="empty-search">No orders this month for this filter.</div>'
+        : items.map(function(sub){
+            return (
+              '<button class="history-row" data-action="view-history-item" data-id="'+escHtml(sub.id)+'">'+
+                '<span class="history-row-main">'+
+                  '<b>'+escHtml(sub.storeName)+' · '+sectionLabel(sub.section)+' · '+cycleLabel(sub.cycle)+'</b>'+
+                  '<span class="history-meta">'+escHtml(sub.date)+' · '+escHtml(sub.staffName)+' · '+escHtml(sub.itemCount)+' items</span>'+
+                '</span>'+
+                '<span class="history-chevron">›</span>'+
+              '</button>'
+            );
+          }).join("");
+      body = (
+        '<section class="history-month">'+
+          '<div class="history-month-head">'+
+            '<h2>'+escHtml(monthLabel(state.historyMonth))+'</h2>'+
+            '<span class="history-month-count">'+items.length+' order'+(items.length===1?'':'s')+'</span>'+
+          '</div>'+
+          rows+
+        '</section>'+
+        ((state.historyOlder || state.historyNewer) ? pager() : "")
+      );
     }
     // Filter tabs only make sense once there's something to filter --
     // same filter-tabs pattern/styling as Item Catalog's store tabs.
@@ -2056,8 +2097,15 @@
     else if(action === "close-settings"){ go(state.settingsReturnTo || "store"); }
     else if(action === "open-history"){
       state.historyReturnTo = state.screen;
+      state.historyMonth = null; // always open on the newest month
       state.historyItems = undefined; // force a fresh fetch each time, since others may have submitted since the last visit
       go("history");
+    }
+    else if(action === "history-month"){
+      state.historyMonth = el.getAttribute("data-month");
+      state.historyItems = undefined;
+      window.scrollTo(0, 0);
+      render();
     }
     else if(action === "close-history"){ go(state.historyReturnTo || "order"); }
     else if(action === "view-history-item"){
